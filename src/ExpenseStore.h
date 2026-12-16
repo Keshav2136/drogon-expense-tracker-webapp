@@ -44,6 +44,16 @@ class ExpenseStore {
             total+=e.amountCents; byCat[e.category]+=e.amountCents;
         } return {total,byCat};
     }
+    // Hydrate one persisted expense at startup (Postgres load); keeps its id.
+    bool load(const Expense& e) {
+        if (e.id <= 0 || !valid(e.title, e.category, e.amountCents, e.date)) return false;
+        std::lock_guard<std::mutex> lock(mu_);
+        for (const auto& item : items_)
+            if (item.id == e.id) return false;
+        items_.push_back(e);
+        if (e.id >= nextId_) nextId_ = e.id + 1;
+        return true;
+    }
     static bool valid(const std::string& t,const std::string& c,long long cents,const std::string& d){
         return !t.empty()&&t.size()<=200&&!c.empty()&&c.size()<=50&&cents>0&&cents<=100000000000LL
             && d.size()==10 && d[4]=='-' && d[7]=='-';
